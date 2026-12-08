@@ -3,6 +3,8 @@ package com.protegrity.ap.integration;
 import com.protegrity.ap.java.Protector;
 import com.protegrity.ap.java.ProtectorException;
 import com.protegrity.ap.java.SessionObject;
+import com.protegrity.ap.java.sso.CredentialsException;
+import com.protegrity.ap.java.sso.SsoCredentials;
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.And;
@@ -35,15 +37,16 @@ public class CommonSteps {
         testContext.setSession(session);
     }
     
-    @And("the environment variables DEV_EDITION_EMAIL, DEV_EDITION_PASSWORD and DEV_EDITION_API_KEY are set")
-    public void theEnvironmentVariablesAreSet() {
-        String email = System.getenv("DEV_EDITION_EMAIL");
-        String password = System.getenv("DEV_EDITION_PASSWORD");
-        String apiKey = System.getenv("DEV_EDITION_API_KEY");
-        
-        assertNotNull("DEV_EDITION_EMAIL environment variable should be set", email);
-        assertNotNull("DEV_EDITION_PASSWORD environment variable should be set", password);
-        assertNotNull("DEV_EDITION_API_KEY environment variable should be set", apiKey);
+    // Passes with either the legacy variables or a `pty auth login` sign-in.
+    @And("Developer Edition credentials are available")
+    public void theEnvironmentVariablesAreSet() throws CredentialsException {
+        if (System.getenv("DEV_EDITION_EMAIL") != null
+                && System.getenv("DEV_EDITION_PASSWORD") != null
+                && System.getenv("DEV_EDITION_API_KEY") != null) {
+            return;
+        }
+        assertNotNull("Set DEV_EDITION_EMAIL, DEV_EDITION_PASSWORD and DEV_EDITION_API_KEY, or run `pty auth login`.",
+            SsoCredentials.load());
     }
     
     @And("a policy is deployed with required data elements and user {string} is present")

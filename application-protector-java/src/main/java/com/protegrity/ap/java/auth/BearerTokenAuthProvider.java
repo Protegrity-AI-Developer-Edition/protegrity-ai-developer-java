@@ -8,6 +8,7 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.protegrity.ap.java.config.SystemTrust;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,6 +61,7 @@ public class BearerTokenAuthProvider implements AuthProvider {
         try {
             URL url = new URL(tokenEndpoint);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            SystemTrust.apply(conn);
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");

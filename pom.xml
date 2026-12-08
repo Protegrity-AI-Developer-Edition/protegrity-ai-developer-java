@@ -7,7 +7,7 @@
 
     <groupId>com.protegrity</groupId>
     <artifactId>protegrity-ai-developer-java-parent</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <packaging>pom</packaging>
 
     <name>Protegrity Developer Java Parent</name>

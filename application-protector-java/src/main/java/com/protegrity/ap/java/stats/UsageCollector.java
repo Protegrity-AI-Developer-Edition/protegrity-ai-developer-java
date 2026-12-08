@@ -11,7 +11,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>Accumulates operation counts per data element and policy user during the JVM lifetime.
  * Stats are flushed to disk via JVM shutdown hook.
  *
- * <p>Stats are only collected when running in Developer Edition mode (DEV_EDITION_* vars present).
+ * <p>Stats are only collected when running in Developer Edition mode (auth mode {@code cognito}
+ * or {@code sso}; see {@code SDKConfig.isDeveloperEdition()}).
  *
  * @since 1.1.0
  */

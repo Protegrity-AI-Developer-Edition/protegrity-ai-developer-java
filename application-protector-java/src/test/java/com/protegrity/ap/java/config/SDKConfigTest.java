@@ -180,4 +180,40 @@ public class SDKConfigTest {
         Map<String, String> out = SDKConfig.loadConfigFileFromPath(p.toString());
         assertEquals("https://ok", out.get("protect_host"));
     }
+
+    // ── withAuthMode / isDeveloperEdition (SSO) ────────────────────────────
+
+    @Test
+    public void ssoModeUsesSignedInHostWhenNoneConfigured() {
+        Map<String, String> m = new HashMap<>();
+        m.put("version", "1");
+        SDKConfig c = cfg(m).withAuthMode("sso", "https://api.developer-edition.protegrity.com");
+        assertEquals("https://api.developer-edition.protegrity.com/v1/protect", c.getBaseUrl("protect"));
+        assertEquals("sso", c.get("auth_mode"));
+    }
+
+    @Test
+    public void ssoModeKeepsConfiguredHost() {
+        Map<String, String> m = new HashMap<>();
+        m.put("version", "1");
+        m.put("protect_host", "https://api-test.developer-edition.protegrity.com");
+        SDKConfig c = cfg(m).withAuthMode("sso", "https://api.developer-edition.protegrity.com");
+        assertEquals("https://api-test.developer-edition.protegrity.com/v1/protect", c.getBaseUrl("protect"));
+    }
+
+    @Test
+    public void nonSsoModeIgnoresSignedInHost() {
+        Map<String, String> m = new HashMap<>();
+        m.put("version", "1");
+        SDKConfig c = cfg(m).withAuthMode("cognito", "https://api.developer-edition.protegrity.com");
+        assertNull(c.get("protect_host"));
+    }
+
+    @Test
+    public void developerEditionFollowsResolvedAuthMode() {
+        assertTrue(cfg(new HashMap<>()).withAuthMode("sso", null).isDeveloperEdition());
+        assertTrue(cfg(new HashMap<>()).withAuthMode("cognito", null).isDeveloperEdition());
+        assertFalse(cfg(new HashMap<>()).withAuthMode("aws_iam", null).isDeveloperEdition());
+        assertFalse(cfg(new HashMap<>()).withAuthMode("bearer_token", null).isDeveloperEdition());
+    }
 }

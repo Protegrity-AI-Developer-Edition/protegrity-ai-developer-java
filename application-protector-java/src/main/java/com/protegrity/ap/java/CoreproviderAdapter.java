@@ -13,9 +13,7 @@ import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.HttpRequestRetryHandler;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
 import org.apache.http.impl.client.DefaultHttpRequestRetryHandler;
-import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.http.util.EntityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +22,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.protegrity.ap.java.auth.AuthProvider;
 import com.protegrity.ap.java.config.SDKConfig;
+import com.protegrity.ap.java.config.SystemTrust;
 
 /**
  * Adapter for communication with Protegrity Core Provider services.
@@ -36,6 +35,13 @@ import com.protegrity.ap.java.config.SDKConfig;
  */
 public class CoreproviderAdapter {
     private static final Logger logger = LoggerFactory.getLogger(CoreproviderAdapter.class);
+
+    interface Sleeper {
+        void sleep(long millis) throws InterruptedException;
+    }
+
+    static Sleeper sleeper = Thread::sleep;
+
     private SessionHandler sessionHandler = null;
 
     /**
@@ -144,7 +150,7 @@ public class CoreproviderAdapter {
     }
 
     public String sendApiRequest(String operationType, String jwtToken, String apiKey, String jsonPayload) throws ProtectorException {
-        try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
+        try (CloseableHttpClient httpClient = SystemTrust.clientBuilder().build()) {
             // Construct URL
             String runtimeHost = System.getenv().getOrDefault("DEV_EDITION_HOST", "api.developer-edition.protegrity.com");
             String runtimeVersion = System.getenv().getOrDefault("DEV_EDITION_VERSION", "1");
@@ -187,36 +193,57 @@ public class CoreproviderAdapter {
         RequestConfig requestConfig = buildRequestConfig(timeoutSec * 1000);
         HttpRequestRetryHandler retryHandler = buildRetryHandler(maxRetries);
 
-        CloseableHttpClient httpClient = HttpClientBuilder.create()
+        CloseableHttpClient httpClient = SystemTrust.clientBuilder()
                 .setDefaultRequestConfig(requestConfig)
                 .setRetryHandler(retryHandler)
                 .build();
 
         try (CloseableHttpClient client = httpClient) {
             String urlStr = config.getBaseUrl(operationType);
-
-            // Build headers and apply auth
-            Map<String, String> headers = new HashMap<>();
-            headers.put("Content-Type", "application/json");
-
             byte[] bodyBytes = jsonPayload.getBytes(StandardCharsets.UTF_8);
-            headers = authProvider.authenticateRequest("POST", urlStr, headers, bodyBytes);
 
-            // Create POST request
-            HttpPost httpPost = new HttpPost(urlStr);
-            for (Map.Entry<String, String> entry : headers.entrySet()) {
-                httpPost.setHeader(entry.getKey(), entry.getValue());
-            }
-            httpPost.setEntity(new StringEntity(jsonPayload, StandardCharsets.UTF_8));
+            while (true) {
+                // Build headers and apply auth
+                Map<String, String> headers = new HashMap<>();
+                headers.put("Content-Type", "application/json");
+                headers = authProvider.authenticateRequest("POST", urlStr, headers, bodyBytes);
 
-            // Execute request
-            try (CloseableHttpResponse response = client.execute(httpPost)) {
-                String responseBody = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
-                return responseBody;
+                // Create POST request
+                HttpPost httpPost = new HttpPost(urlStr);
+                for (Map.Entry<String, String> entry : headers.entrySet()) {
+                    httpPost.setHeader(entry.getKey(), entry.getValue());
+                }
+                httpPost.setEntity(new StringEntity(jsonPayload, StandardCharsets.UTF_8));
+
+                // Execute request
+                int statusCode;
+                String responseBody;
+                try (CloseableHttpResponse response = client.execute(httpPost)) {
+                    statusCode = response.getStatusLine().getStatusCode();
+                    responseBody = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+                }
+                long delayMillis = authProvider.retryDelayMillis(statusCode, responseBody);
+                if (delayMillis <= 0) {
+                    return responseBody;
+                }
+                if (!pause(delayMillis)) {
+                    return responseBody;
+                }
             }
         } catch (Exception e) {
             logger.error("Error during API request: {}", e.getMessage(), e);
             throw new ProtectorException("Error during API request: " + e.getMessage());
+        }
+    }
+
+    /** Waits before a resend; false if the thread was interrupted (the interrupt flag is kept). */
+    private boolean pause(long delayMillis) {
+        try {
+            sleeper.sleep(delayMillis);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 
