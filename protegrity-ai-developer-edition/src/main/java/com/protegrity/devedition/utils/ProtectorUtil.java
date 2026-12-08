@@ -46,6 +46,7 @@ public class ProtectorUtil {
             } catch (IOException e) {
                 e.printStackTrace();
             } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 e.printStackTrace();
             } catch (ParseException e) {
                 e.printStackTrace();
@@ -70,6 +71,9 @@ public class ProtectorUtil {
         if (instance == null) {
             try {
                 initializeProtector();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                e.printStackTrace();
             } catch (Exception e) {
                 e.printStackTrace();
             }

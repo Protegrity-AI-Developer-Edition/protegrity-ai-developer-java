@@ -21,6 +21,9 @@ import org.slf4j.LoggerFactory;
  */
 public class SDKConfig {
 
+    private static final String AUTH_MODE = "auth_mode";
+    private static final String PROTECT_HOST = "protect_host";
+
     private static final Logger logger = LoggerFactory.getLogger(SDKConfig.class);
 
     private static final Map<String, String> DEFAULTS = Map.of(
@@ -54,8 +57,8 @@ public class SDKConfig {
         Map<String, String> fileConfig = loadConfigFile();
         Map<String, String> resolved = new HashMap<>();
 
-        resolved.put("protect_host", resolve("PTY_CP_HOST", "protect_host", fileConfig, null));
-        resolved.put("auth_mode", resolve("PTY_AUTH_MODE", "auth_mode", fileConfig, null));
+        resolved.put(PROTECT_HOST, resolve("PTY_CP_HOST", PROTECT_HOST, fileConfig, null));
+        resolved.put(AUTH_MODE, resolve("PTY_AUTH_MODE", AUTH_MODE, fileConfig, null));
         resolved.put("version", resolve("PTY_API_VERSION", "version", fileConfig, DEFAULTS.get("version")));
         resolved.put("request_timeout", resolve("PTY_REQUEST_TIMEOUT", "request_timeout", fileConfig, DEFAULTS.get("request_timeout")));
         resolved.put("max_retries", resolve("PTY_MAX_RETRIES", "max_retries", fileConfig, DEFAULTS.get("max_retries")));
@@ -68,6 +71,26 @@ public class SDKConfig {
         resolved.put("ca_cert", resolve("PTY_CA_CERT", "ca_cert", fileConfig, null));
 
         return new SDKConfig(resolved);
+    }
+
+    /**
+     * Return a copy of this configuration for the resolved auth mode.
+     *
+     * <p>In {@code sso} mode the API host comes from the {@code pty auth login} credentials unless
+     * one is configured; {@code SSOAuthProvider} has already checked that the two agree.
+     *
+     * @param authMode       resolved auth mode
+     * @param ssoProtectHost API host from the credentials file ({@code sso} mode), or {@code null}
+     * @return a new SDKConfig instance
+     */
+    public SDKConfig withAuthMode(String authMode, String ssoProtectHost) {
+        Map<String, String> copy = new HashMap<>(config);
+        copy.put(AUTH_MODE, authMode);
+        String host = copy.get(PROTECT_HOST);
+        if ("sso".equals(authMode) && (host == null || host.isEmpty()) && ssoProtectHost != null) {
+            copy.put(PROTECT_HOST, ssoProtectHost);
+        }
+        return new SDKConfig(copy);
     }
 
     public String get(String key) {
@@ -91,10 +114,11 @@ public class SDKConfig {
 
     /**
      * Get the base URL for API requests.
-     * Uses PTY_CP_HOST if set, otherwise falls back to legacy DEV_EDITION_HOST.
+     * Uses PTY_CP_HOST if set (in {@code sso} mode, the host from the credentials file; see
+     * {@link #withAuthMode}), otherwise falls back to legacy DEV_EDITION_HOST.
      */
     public String getBaseUrl(String operationType) {
-        String host = config.get("protect_host");
+        String host = config.get(PROTECT_HOST);
         String version = config.get("version");
 
         if (host != null && !host.isEmpty()) {
@@ -111,16 +135,21 @@ public class SDKConfig {
     }
 
     /**
-     * Check if running in Developer Edition mode (DEV_EDITION_* vars present).
+     * Check if running in Developer Edition mode: the auth mode is {@code cognito} or {@code sso}.
+     * Without an auth mode, falls back to DEV_EDITION_* vars being present.
      */
     public boolean isDeveloperEdition() {
+        String authMode = config.get(AUTH_MODE);
+        if (authMode != null && !authMode.isEmpty()) {
+            return "cognito".equals(authMode) || "sso".equals(authMode);
+        }
         return System.getenv("DEV_EDITION_EMAIL") != null
             || System.getenv("DEV_EDITION_API_KEY") != null;
     }
 
     private static String resolve(String envVar, String fileKey,
                                   Map<String, String> fileConfig, String defaultValue) {
-        String envVal = System.getenv(envVar);
+        String envVal = Env.get(envVar);
         if (envVal != null && !envVal.isEmpty()) return envVal;
         String fileVal = fileConfig.get(fileKey);
         if (fileVal != null && !fileVal.isEmpty()) return fileVal;
@@ -128,7 +157,7 @@ public class SDKConfig {
     }
 
     private static Map<String, String> loadConfigFile() {
-        String configPath = System.getenv("PTY_CONFIG_FILE");
+        String configPath = Env.get("PTY_CONFIG_FILE");
         if (configPath == null || configPath.isEmpty()) {
             configPath = System.getProperty("user.home") + "/.protegrity/config.yaml";
         }

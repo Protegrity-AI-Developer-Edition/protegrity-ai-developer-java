@@ -7,7 +7,7 @@ import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
+import com.protegrity.ap.java.config.SystemTrust;
 import org.apache.http.util.EntityUtils;
 
 /**
@@ -48,7 +48,7 @@ public class AuthTokenProvider {
 
         String payload = String.format("{\"email\":\"%s\", \"password\":\"%s\"}", email, password);
 
-        try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
+        try (CloseableHttpClient httpClient = SystemTrust.clientBuilder().build()) {
             HttpPost httpPost = new HttpPost(baseUrl);
             httpPost.setHeader("Content-Type", "application/json");
             httpPost.setHeader("x-api-key", apiKey);
