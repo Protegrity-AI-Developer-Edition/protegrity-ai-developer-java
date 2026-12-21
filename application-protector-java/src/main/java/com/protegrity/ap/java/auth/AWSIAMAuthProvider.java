@@ -113,6 +113,10 @@ public class AWSIAMAuthProvider implements AuthProvider {
                 }
             }
             return this.accessKeyId != null && this.secretAccessKey != null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.debug("export-credentials interrupted for profile '{}'", profile);
+            return false;
         } catch (Exception e) {
             logger.debug("export-credentials unavailable for profile '{}': {}", profile, e.getMessage());
             return false;
@@ -163,6 +167,9 @@ public class AWSIAMAuthProvider implements AuthProvider {
             if (p.exitValue() == 0 && !reg.isEmpty()) {
                 this.region = reg;
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.warn("Interrupted while loading AWS profile '{}'", profile);
         } catch (Exception e) {
             logger.warn("Failed to load AWS profile '{}': {}", profile, e.getMessage());
         }

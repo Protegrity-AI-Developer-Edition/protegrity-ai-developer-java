@@ -2,13 +2,13 @@
 <div align="center">
 
 # Protegrity AI Developer Edition Java
-[![Version](https://img.shields.io/badge/version-1.1.0-green.svg?style=flat)](https://github.com/Protegrity-AI-Developer-Edition/protegrity-ai-developer-java/releases)
+[![Version](https://img.shields.io/badge/version-1.2.0-green.svg?style=flat)](https://github.com/Protegrity-AI-Developer-Edition/protegrity-ai-developer-java/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat)](https://github.com/Protegrity-AI-Developer-Edition/protegrity-ai-developer-java/blob/main/LICENSE)
 [![Java 11+](https://img.shields.io/badge/java-11+-blue.svg?style=flat)](https://www.oracle.com/java/technologies/javase-jdk11-downloads.html)
 [![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat&logo=linux&logoColor=black)](https://www.linux.org/)
 [![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)](https://www.microsoft.com/windows/)
 [![macOS](https://img.shields.io/badge/mac%20os-000000?style=flat&logo=macos&logoColor=F0F0F0)](https://www.apple.com/macos/)
-[![Maven Central 1.1.0](https://img.shields.io/maven-central/v/com.protegrity/protegrity-ai-developer-edition.svg?style=flat)](https://search.maven.org/artifact/com.protegrity/protegrity-ai-developer-edition)
+[![Maven Central 1.2.0](https://img.shields.io/maven-central/v/com.protegrity/protegrity-ai-developer-edition.svg?style=flat)](https://search.maven.org/artifact/com.protegrity/protegrity-ai-developer-edition)
 [![Service Health](https://img.shields.io/badge/service-health-brightgreen.svg?style=flat&logo=statuspage&logoColor=white)](https://www.protegrity.com/developers/status)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Protegrity-AI-Developer-Edition/protegrity-ai-developer-java)
 
@@ -37,6 +37,7 @@ Customize, compile, and use the modules as per your requirement.
 6. [Application Protector Java Module](#application-protector-java-module-1)
    - [Usage Examples](#usage-examples-1)
      - [Protect & Unprotect Data](#protect--unprotect-data)
+   - [Signing in with `pty auth`](#signing-in-with-pty-auth)
 7. [Documentation](#documentation)
 8. [Sample Use Case](#sample-use-case)
 9. [License](#license)
@@ -73,7 +74,7 @@ Sensitive data shows up in more places than expected, such as logs, payloads, pr
 │   │   ├── main/java/com/protegrity/ap/java/
 │   │   └── test/
 │   └── target/
-│       └── ApplicationProtectorJava-1.1.0.jar
+│       └── ApplicationProtectorJava-1.2.0.jar
 ├── protegrity-ai-developer-edition/            # Developer utilities module
 │   ├── pom.xml
 │   ├── src/
@@ -124,7 +125,20 @@ No additional prerequisites required beyond the common ones.
 
 ### Application Protector Java Prerequisites
 
-- In addition to the common prerequisites, Application Protector Java requires **API Key**, **Email**, and **Password**
+- In addition to the common prerequisites, Application Protector Java needs Developer Edition credentials.
+
+   **Signing in with SSO (Google or GitHub)**
+
+   Sign in with your Google or GitHub account. No password or API key to copy. Sign-in uses the `pty` command from the Python SDK package (requires Python 3.11+); the Java SDK then reads the saved credentials:
+
+    ```bash
+    pipx install protegrity-ai-developer-python   # or: pip install protegrity-ai-developer-python
+    pty auth login
+    ```
+
+   This opens your browser, creates your Developer Edition account on first use, and saves credentials for both SDKs in `~/.protegrity/credentials.json` (readable only by you). See [Signing in with `pty auth`](#signing-in-with-pty-auth).
+
+   **Email/password accounts** keep working: set `DEV_EDITION_EMAIL`, `DEV_EDITION_PASSWORD` and `DEV_EDITION_API_KEY` as before. They take precedence over `pty auth login`. This path requires an **API Key**, **Email**, and **Password**.
 
    **Obtaining Credentials**
 
@@ -148,8 +162,8 @@ No additional prerequisites required beyond the common ones.
     ```
     The build completes and the success message is displayed. 
     The following artifacts are created:
-    - `application-protector-java/target/ApplicationProtectorJava-1.1.0.jar` (fat JAR with dependencies)
-    - `protegrity-ai-developer-edition/target/ProtegrityAiDeveloperJava-1.1.0.jar` (fat JAR with dependencies)
+    - `application-protector-java/target/ApplicationProtectorJava-1.2.0.jar` (fat JAR with dependencies)
+    - `protegrity-ai-developer-edition/target/ProtegrityAiDeveloperJava-1.2.0.jar` (fat JAR with dependencies)
     - Maven artifacts in your local repository (`.m2/repository`)
 
 4.  To run integration tests (optional):
@@ -285,6 +299,8 @@ export DEV_EDITION_PASSWORD='<Password_provided_in_email>'
 export DEV_EDITION_API_KEY='<API_key_provided_in_email>'
 ```
 
+Alternatively, sign in once with `pty auth login` (see [Signing in with `pty auth`](#signing-in-with-pty-auth)) and skip the exports above.
+
 #### Protect & Unprotect Data
 
 This example demonstrates how to tokenize and detokenize an array of sensitive values, such as credit card numbers using the Application Protector API. It connects to the API Service, applies protection using a specified data element and user role, then reverses the operation to retrieve the original values.
@@ -325,13 +341,45 @@ public class BulkProtectExample {
 
 > **💡Note:** You **do not** need Protegrity AI Developer Edition running before executing just the Application Protector Java Module.
 
+### Signing in with `pty auth`
+
+The Java SDK does not include a sign-in command. Use `pty auth login` from the Python SDK package (Python 3.11+); both SDKs read the same credentials file.
+
+```bash
+pipx install protegrity-ai-developer-python   # or pip install
+pty auth login               # sign in with your browser (Google or GitHub)
+pty auth login --no-browser  # print a link to open on any device, then paste the code shown
+pty auth status              # which credentials the SDKs will use
+pty auth logout              # sign out on this machine
+```
+
+After signing in, `Protector.getProtector()` uses the saved credentials automatically; no environment variables are needed.
+
+- The Java SDK refreshes its session from the saved credentials in memory and never writes the file. Sign in again after about 30 days, or when it reports `Your sign-in expired. Run pty auth login.`
+- **Security recommendation:** Saved credentials remain valid for up to 30 days, and anyone with access to the credentials file can use them during that period. Run `pty auth logout` on machines you no longer use, such as shared computers or temporary VMs; this deletes the file and revokes the session. Remove CI secrets that contain the file when they are no longer needed.
+- The SDK sends these credentials only to the Developer Edition API host stored in the file. If `PTY_CP_HOST` (or `protect_host` in the config file) points to a Team Edition host, or `DEV_EDITION_*` credentials are set, those are used instead.
+- The file must be readable only by its owner (`chmod 600`); the SDK refuses it otherwise, or if its `schema_version` is unknown.
+- **Corporate networks with HTTPS inspection** (for example Zscaler): the SDK trusts the certificates in your operating system's certificate store (Windows certificate store; macOS keychain, including certificates your administrator trusted in the System keychain; or the Linux CA bundle) as well as the JDK's own list, so a company certificate your browser already trusts works with no extra setup. This applies only to the SDK's own connections (the JVM-wide default is not changed), and certificates and host names are always verified. To use only the JDK's list, set `PTY_USE_SYSTEM_CERTS=0`. If you set `javax.net.ssl.trustStore` or `javax.net.ssl.trustStoreType`, your setting is used instead. If you still see `PKIX path building failed`, import the company root certificate into a copy of the JDK truststore and pass it with `-Djavax.net.ssl.trustStore=...`. Never disable certificate verification.
+- **CI and containers:** run `pty auth login --no-browser` once, store the resulting file as a secret, and point `PTY_CREDENTIALS_FILE` at it. For long-lived CI, Team Edition or `DEV_EDITION_*` credentials are recommended.
+
+**Resolution order** when `PTY_AUTH_MODE` is not set: `DEV_EDITION_*` credentials → Team Edition credentials for `PTY_CP_HOST` (AWS, bearer token or client certificate) → the `pty auth login` credentials file, which is never used for a Team Edition host. Without a Team Edition host, setting only part of `DEV_EDITION_EMAIL` / `DEV_EDITION_PASSWORD` / `DEV_EDITION_API_KEY` is an error, so a leftover variable cannot silently change accounts. With a Team Edition host, a partial set is ignored and the full set is a conflicting-credentials error; set `PTY_AUTH_MODE` to choose explicitly. Set `PTY_AUTH_MODE=sso` to require the SSO sign-in.
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `PTY_CREDENTIALS_FILE` | Credentials file written by `pty auth login` and read in `sso` mode. | `~/.protegrity/credentials.json` |
+| `PTY_USE_SYSTEM_CERTS` | Set to `0` to stop trusting the operating system's certificate store (only the JDK's list is used). | on |
+
+Local usage statistics (`~/.protegrity/stats.json`) are collected only for Developer Edition (signed in with `pty auth login`, or `DEV_EDITION_*` credentials), never for Team Edition modes. Disable them with `PTY_STATS=false`.
+
 ### Connecting to Team Edition (Cloud Protect)
+
+> **Before you start:** Protegrity AI Team Edition runs on infrastructure you deploy yourself. You need a Cloud Protect deployment, whose endpoint URL is your `PTY_CP_HOST`, and a Protegrity Provisioned Cluster (PPC) that holds your data security policy. See the [Cloud Protect documentation](https://docs.protegrity.com/cloud-protect/4.0.0/docs/aws/api/) for how to deploy Cloud Protect.
 
 The same `Protector` code works with your own Cloud Protect deployment, just with the endpoint and auth mode change. Settings are resolved in the order **environment variable → `~/.protegrity/config.yaml` → built-in default** (override the file path with `PTY_CONFIG_FILE`).
 
 ```bash
 export PTY_CP_HOST=https://<your-cloud-protect-host>/pty
-export PTY_AUTH_MODE=bearer_token            # or cognito, aws_iam, mtls, none
+export PTY_AUTH_MODE=bearer_token            # or sso, cognito, aws_iam, mtls, none
 export PTY_STATIC_TOKEN=<your-jwt>           # for bearer_token mode (or fetch via OAuth2: PTY_TOKEN_ENDPOINT + PTY_CLIENT_ID + PTY_CLIENT_SECRET)
 ```
 

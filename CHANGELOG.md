@@ -2,6 +2,20 @@
 
 All notable changes to the Protegrity AI Developer Edition Java project will be documented in this file.
 
+## [1.2.0] - 2026-12-22
+
+### 🎉 Added
+- **`sso` auth mode.** After `pty auth login` (the `pty` command from the Python SDK package, `protegrity-ai-developer-python`), `Protector.getProtector()` uses the saved credentials in `~/.protegrity/credentials.json` automatically. The Java SDK refreshes its session in memory before it expires and never writes the file. Credentials are sent only to the Developer Edition API host stored in the file, and the file is refused if it is readable by other users or has an unknown `schema_version`. If refreshing the sign-in fails, the same error is thrown for 30 seconds without contacting the sign-in service again, so code that retries `Protector.getProtector()` in a loop is not blocked by its rate limit.
+- `PTY_CREDENTIALS_FILE` to point at a credentials file (CI and containers).
+- **New API keys are waited for.** A new API key can be rejected with `403 Forbidden` for up to about 2 minutes. In `sso` mode, a request that gets this response within 2 minutes of `pty auth login` is resent every 5 seconds until it works, with one notice on stderr. Other `401`/`403` responses are returned as before. `AuthProvider` has a new default method, `retryDelayMillis`, which returns 0 (no resend).
+- **Operating system certificates are trusted** for the SDK's HTTPS connections, in addition to the JDK's list, so networks with HTTPS inspection such as Zscaler work without a custom truststore. On macOS with Java 11–22 this includes certificates trusted by an administrator in the System keychain (read with Apple's `security` tool, applying the same trust rules as Java 23+). Only the SDK's own clients are affected; certificate and host name checks are unchanged. Opt out with `PTY_USE_SYSTEM_CERTS=0`; an explicit `javax.net.ssl.trustStore` / `trustStoreType` takes precedence. No new dependencies.
+
+### 🔄 Changed
+- Credential resolution without `PTY_AUTH_MODE`: `DEV_EDITION_*` credentials, then Team Edition credentials for `PTY_CP_HOST`, then the `pty auth login` file (never used for a Team Edition host). Without a Team Edition host, setting only some of `DEV_EDITION_EMAIL` / `DEV_EDITION_PASSWORD` / `DEV_EDITION_API_KEY` raises an error naming the missing variables. A Team Edition host takes precedence: a partial `DEV_EDITION_*` set is ignored, and the full set together with a Team Edition host is a conflicting-credentials error.
+- `SDKConfig.isDeveloperEdition()`, and therefore usage statistics, follow the resolved auth mode: on for `sso` and `cognito`, off for Team Edition modes even if a stray `DEV_EDITION_*` variable is set. `PTY_STATS` still overrides.
+
+---
+
 ## [1.1.0] - 2026-06-30
 
 This release lets the same Application Protector Java code run against **Protegrity Team Edition / Cloud Protect** in addition to Developer Edition, with pluggable authentication, HTTP resilience, a Transform API, and local usage statistics to plan your migration.
