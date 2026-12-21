@@ -196,9 +196,9 @@ public class SDKConfigTest {
     public void ssoModeKeepsConfiguredHost() {
         Map<String, String> m = new HashMap<>();
         m.put("version", "1");
-        m.put("protect_host", "https://api-test.developer-edition.protegrity.com");
+        m.put("protect_host", "https://api.example.test");
         SDKConfig c = cfg(m).withAuthMode("sso", "https://api.developer-edition.protegrity.com");
-        assertEquals("https://api-test.developer-edition.protegrity.com/v1/protect", c.getBaseUrl("protect"));
+        assertEquals("https://api.example.test/v1/protect", c.getBaseUrl("protect"));
     }
 
     @Test

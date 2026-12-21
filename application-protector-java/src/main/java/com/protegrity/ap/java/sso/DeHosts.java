@@ -12,7 +12,7 @@ import com.protegrity.ap.java.config.Env;
 /**
  * Developer Edition API hosts the SDK may send SSO credentials to.
  *
- * <p>The production host, plus {@code DEV_EDITION_HOST} when set (dev-test, QA).
+ * <p>The production host, plus {@code DEV_EDITION_HOST} when set (non-production environments).
  *
  * @since 1.2.0
  */
