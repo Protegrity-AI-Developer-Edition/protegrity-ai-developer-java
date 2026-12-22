@@ -119,4 +119,104 @@ public class CoreproviderAdapterResilienceTest {
                 (DefaultHttpRequestRetryHandler) CoreproviderAdapter.buildRetryHandler(0);
         assertEquals(0, h.getRetryCount());
     }
+
+    // ── auth provider retry ────────────────────────────────────────────────
+
+    @Test
+    public void resendsWhileAuthProviderAsksAndUsesFreshHeaders() throws Exception {
+        java.util.List<String> seenAuth = new java.util.ArrayList<>();
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
+            new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/v1/protect", exchange -> {
+            seenAuth.add(exchange.getRequestHeaders().getFirst("Authorization"));
+            boolean ok = seenAuth.size() == 3;
+            byte[] body = (ok ? "{\"ok\":true}" : "{\"message\":\"Forbidden\"}")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(ok ? 200 : 403, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        java.util.List<Long> sleeps = new java.util.ArrayList<>();
+        CoreproviderAdapter.Sleeper original = CoreproviderAdapter.sleeper;
+        CoreproviderAdapter.sleeper = sleeps::add;
+        try {
+            int[] calls = {0};
+            com.protegrity.ap.java.auth.AuthProvider provider = new com.protegrity.ap.java.auth.AuthProvider() {
+                public void initialize() {
+                    // Nothing to set up: this stub provider needs no initialization.
+                }
+                public Map<String, String> authenticateRequest(String method, String url,
+                                                               Map<String, String> headers, byte[] body) {
+                    headers.put("Authorization", "token-" + (++calls[0]));
+                    return headers;
+                }
+                public String getAuthMode() { return "sso"; }
+                @Override
+                public long retryDelayMillis(int statusCode, String responseBody) {
+                    return statusCode == 403 ? 5_000 : 0;
+                }
+            };
+            Map<String, String> m = new HashMap<>();
+            m.put("protect_host", "http://127.0.0.1:" + server.getAddress().getPort());
+            m.put("version", "1");
+            m.put("max_retries", "0");
+
+            String body = new CoreproviderAdapter(null)
+                .sendRequest("protect", "{}", provider, SDKConfig.forTesting(m));
+
+            assertEquals("{\"ok\":true}", body);
+            assertEquals(java.util.Arrays.asList(5_000L, 5_000L), sleeps);
+            assertEquals(java.util.Arrays.asList("token-1", "token-2", "token-3"), seenAuth);
+        } finally {
+            CoreproviderAdapter.sleeper = original;
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void stopsResendingWhenInterruptedWhileWaiting() throws Exception {
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
+            new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/v1/protect", exchange -> {
+            byte[] body = "{\"message\":\"Forbidden\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(403, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        CoreproviderAdapter.Sleeper original = CoreproviderAdapter.sleeper;
+        CoreproviderAdapter.sleeper = millis -> {
+            throw new InterruptedException("test");
+        };
+        try {
+            com.protegrity.ap.java.auth.AuthProvider provider = new com.protegrity.ap.java.auth.AuthProvider() {
+                public void initialize() {
+                    // Nothing to set up: this stub provider needs no initialization.
+                }
+                public Map<String, String> authenticateRequest(String method, String url,
+                                                               Map<String, String> headers, byte[] body) {
+                    return headers;
+                }
+                public String getAuthMode() { return "sso"; }
+                @Override
+                public long retryDelayMillis(int statusCode, String responseBody) {
+                    return 5_000;
+                }
+            };
+            Map<String, String> m = new HashMap<>();
+            m.put("protect_host", "http://127.0.0.1:" + server.getAddress().getPort());
+            m.put("version", "1");
+            m.put("max_retries", "0");
+
+            String body = new CoreproviderAdapter(null)
+                .sendRequest("protect", "{}", provider, SDKConfig.forTesting(m));
+
+            assertEquals("{\"message\":\"Forbidden\"}", body);
+            assertTrue(Thread.interrupted());
+        } finally {
+            CoreproviderAdapter.sleeper = original;
+            server.stop(0);
+        }
+    }
 }

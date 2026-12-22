@@ -20,7 +20,12 @@ public class AuthProviderFactoryTest {
     public void testExplicitAuthModeOverridesDetection() throws Exception {
         // PTY_AUTH_MODE is read first — tested via factory.create()
         // This test verifies the registry has all expected modes
-        String[] modes = {"cognito", "aws_iam", "bearer_token", "none", "mtls"};
+        String[] modes = {"cognito", "sso", "aws_iam", "bearer_token", "none", "mtls"};
+        Map<String, String> env = new HashMap<>(System.getenv());
+        env.put("PTY_CREDENTIALS_FILE",
+            java.nio.file.Files.createTempDirectory("pty-test").resolve("credentials.json").toString());
+        com.protegrity.ap.java.config.Env.setForTesting(env);
+        try {
         for (String mode : modes) {
             // Should not throw "Unknown auth mode"
             try {
@@ -31,6 +36,9 @@ public class AuthProviderFactoryTest {
                 assertFalse("Should not be unknown mode: " + mode,
                     e.getMessage().contains("Unknown auth mode"));
             }
+        }
+        } finally {
+            com.protegrity.ap.java.config.Env.reset();
         }
     }
 

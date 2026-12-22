@@ -38,4 +38,15 @@ public interface AuthProvider {
      * @return mode string (e.g., "cognito", "aws_iam", "bearer_token", "none", "mtls")
      */
     String getAuthMode();
+
+    /**
+     * Return how long to wait before resending a request that got this response.
+     *
+     * @param statusCode   HTTP status code of the response
+     * @param responseBody response body
+     * @return milliseconds to wait, or 0 or less to not resend
+     */
+    default long retryDelayMillis(int statusCode, String responseBody) {
+        return 0;
+    }
 }

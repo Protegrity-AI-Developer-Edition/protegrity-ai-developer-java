@@ -3,6 +3,7 @@ package com.protegrity.ap.java;
 import com.protegrity.ap.java.auth.AuthProvider;
 import com.protegrity.ap.java.auth.AuthProviderFactory;
 import com.protegrity.ap.java.auth.AuthenticationException;
+import com.protegrity.ap.java.auth.SSOAuthProvider;
 import com.protegrity.ap.java.config.SDKConfig;
 import com.protegrity.ap.java.stats.UsageCollector;
 import com.protegrity.ap.java.stats.StatsWriter;
@@ -67,8 +68,11 @@ public class Protector {
     if (instance == null) {
      try {
             SDKConfig config = SDKConfig.load();
-            String authMode = AuthProviderFactory.detectAuthMode();
+            String authMode = AuthProviderFactory.detectAuthMode(config);
             AuthProvider provider = AuthProviderFactory.create(authMode);
+
+            config = config.withAuthMode(authMode, provider instanceof SSOAuthProvider
+                ? ((SSOAuthProvider) provider).getProtectHost() : null);
 
             sessionHandler = new SessionHandler(15);
             instance = new Protector(sessionHandler);

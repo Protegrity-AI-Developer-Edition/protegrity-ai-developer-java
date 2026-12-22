@@ -11,7 +11,9 @@ public class Constants {
     /**
      * Mapping of entity types to Protegrity data elements
      */
-    public static final Map<String, String> DATA_ELEMENT_MAPPING = new HashMap<String, String>() {{
+    public static final Map<String, String> DATA_ELEMENT_MAPPING = new HashMap<>();
+
+    static {
         // Account Information
         put("ACCOUNT_NAME", "string");
         put("ACCOUNT_NUMBER", "number");
@@ -84,5 +86,9 @@ public class Constants {
         
         // Thailand
         put("TH_TNIN", "nin");
-    }};
+    }
+
+    private static void put(String entityType, String dataElement) {
+        DATA_ELEMENT_MAPPING.put(entityType, dataElement);
+    }
 }
